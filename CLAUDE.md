@@ -53,6 +53,10 @@ Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
   dlouhé) — `PREP_VALUES`, `WORK_VALUES` v `app.js`.
 * Fáze se liší barvou **i světlostí** (světlá jantarová × sytá fialová)
   a vždy textem — barvocit autora.
+* **Výzva k instalaci** jen mimo nainstalovanou appku: iPhone/iPad = rada
+  „Sdílet → Přidat na plochu“ (Apple nemá `beforeinstallprompt`), Chrome/
+  Android = tlačítko se systémovým dialogem, jinde nic. Zavření ji skryje
+  na 14 dní (`fs.installSnooze`).
 * Smazání oblíbené: podržet → „Smazat?" → ťuknout (ochrana proti omylu).
 
 ## Pasti

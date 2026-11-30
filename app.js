@@ -490,6 +490,52 @@ document.addEventListener('visibilitychange', () => {
 
 applySettings(store.get('fs.last', DEFAULTS));
 
+/* ---------- Instalace ----------
+   Jen když appka běží v prohlížeči, ne jako nainstalovaná.
+   iPhone/iPad instalaci tlačítkem nenabízí (Apple nepodporuje
+   beforeinstallprompt) → rada „Sdílet → Přidat na plochu“.
+   Chrome/Android → vlastní tlačítko, které vyvolá systémový dialog.
+   Ostatní prohlížeče: nic, ať neradíme něco, co tam nejde.
+   Zavření se pamatuje 14 dní. */
+
+const INSTALL_SNOOZE_MS = 14 * 24 * 3600 * 1000;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPad se hlásí jako Mac
+let installPrompt = null;
+
+function showInstall(kind) {
+  if (isStandalone() || Date.now() - store.get('fs.installSnooze', 0) < INSTALL_SNOOZE_MS) return;
+  $('install-ios').hidden = kind !== 'ios';
+  $('install-android').hidden = kind !== 'prompt';
+  $('install-btn').hidden = kind !== 'prompt';
+  $('install').hidden = false;
+}
+
+function hideInstall() { $('install').hidden = true; }
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // místo automatické lišty prohlížeče naše karta
+  installPrompt = e;
+  showInstall('prompt');
+});
+window.addEventListener('appinstalled', hideInstall);
+
+$('install-btn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  const { outcome } = await installPrompt.userChoice;
+  installPrompt = null;
+  if (outcome === 'accepted') hideInstall();
+});
+
+$('install-close').addEventListener('click', () => {
+  store.set('fs.installSnooze', Date.now());
+  hideInstall();
+});
+
+if (isIOS()) showInstall('ios');
+
 /* ---------- Aktualizace ----------
    Appka se ptá na novou verzi při startu, při návratu do popředí
    a každých 30 min. Když nový worker převezme stránku (`controllerchange`),

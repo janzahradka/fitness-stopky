@@ -134,6 +134,32 @@ input[type=range]::-moz-range-thumb {
   box-shadow: 0 3px 10px rgba(0,0,0,.2);
 }
 
+/* Výzva k instalaci */
+.install {
+  position: relative; display: flex; gap: .85rem; align-items: flex-start;
+  padding: .9rem 2.9rem .9rem .9rem; border-radius: var(--radius);
+  background: var(--work-soft); animation: install-in .35s ease-out;
+}
+@keyframes install-in { from { opacity: 0; transform: translateY(-.5rem); } }
+.install-icon { width: 3rem; height: 3rem; border-radius: .8rem; flex: none; }
+.install-body strong { display: block; font-size: 1rem; margin-bottom: .2rem; }
+.install-body p { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--muted); }
+.kbd {
+  display: inline-flex; align-items: center; gap: .25rem; vertical-align: middle;
+  padding: .05rem .5rem; border-radius: .6rem; background: var(--card);
+  color: var(--fg); font-weight: 700; white-space: nowrap;
+}
+.kbd svg { width: 1rem; height: 1rem; color: #0a84ff; }
+.install-btn {
+  margin-top: .6rem; min-height: 2.75rem; padding: .5rem 1.2rem; border-radius: 999px;
+  background: var(--work); color: var(--on-accent); font-weight: 800;
+}
+.install-close {
+  position: absolute; top: .4rem; right: .4rem; width: 2.75rem; height: 2.75rem;
+  display: grid; place-items: center; border-radius: 50%; color: var(--muted);
+}
+.install-close svg { width: 1.1rem; height: 1.1rem; }
+
 /* Oblíbené */
 .favs { padding: .25rem .25rem 0; }
 .favs-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
