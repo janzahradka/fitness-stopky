@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Fitness stopky</title>
+  <meta name="description" content="Jednoduché stopky do fitka: příprava, cvičení, zvukový odpočet.">
+  <meta name="theme-color" content="#14121c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f3fb" media="(prefers-color-scheme: light)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stopky">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Nastavení -->
+  <main id="setup" class="screen">
+    <header class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stopwatch"/></svg>
+      <h1>Fitness stopky</h1>
+    </header>
+
+    <section class="card" aria-labelledby="lbl-prep">
+      <div class="card-head">
+        <span id="lbl-prep" class="card-label"><span class="dot dot-prep"></span>Příprava</span>
+        <div class="stepper">
+          <button class="step" data-target="prep" data-dir="-1" aria-label="Kratší příprava">−</button>
+          <output id="prep-val" class="value">0:10</output>
+          <button class="step" data-target="prep" data-dir="1" aria-label="Delší příprava">+</button>
+        </div>
+      </div>
+      <input id="prep" type="range" min="0" max="0" step="1" aria-labelledby="lbl-prep">
+    </section>
+
+    <section class="card" aria-labelledby="lbl-work">
+      <div class="card-head">
+        <span id="lbl-work" class="card-label"><span class="dot dot-work"></span>Cvičení</span>
+        <div class="stepper">
+          <button class="step" data-target="work" data-dir="-1" aria-label="Kratší cvičení">−</button>
+          <output id="work-val" class="value">0:30</output>
+          <button class="step" data-target="work" data-dir="1" aria-label="Delší cvičení">+</button>
+        </div>
+      </div>
+      <input id="work" type="range" min="0" max="0" step="1" aria-labelledby="lbl-work">
+    </section>
+
+    <section class="favs" aria-labelledby="lbl-favs">
+      <div class="favs-head">
+        <h2 id="lbl-favs">Oblíbené</h2>
+        <button id="fav-add" class="chip chip-add" aria-label="Uložit aktuální nastavení do oblíbených">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-star"/></svg>Uložit
+        </button>
+      </div>
+      <ul id="fav-list" class="fav-list"></ul>
+      <p id="fav-hint" class="hint" hidden>Podržením oblíbenou položku smažete.</p>
+    </section>
+
+    <button id="start" class="btn-start">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg>
+      Start
+    </button>
+  </main>
+
+  <!-- Odpočet -->
+  <main id="run" class="screen" hidden>
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="ring-track" cx="100" cy="100" r="90"/>
+        <circle id="ring-bar" class="ring-bar" cx="100" cy="100" r="90"/>
+      </svg>
+      <div class="ring-text" aria-live="polite">
+        <div id="phase" class="phase">Připravte se</div>
+        <div id="time" class="time">0:10</div>
+        <div id="next" class="next">pak cvičení 0:30</div>
+      </div>
+    </div>
+
+    <div class="run-controls">
+      <button id="reset" class="btn-round btn-secondary" aria-label="Zrušit a zpět na nastavení">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+      <button id="pause" class="btn-round btn-primary" aria-label="Pauza">
+        <svg id="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg>
+      </button>
+      <button id="again" class="btn-round btn-secondary" aria-label="Začít znovu od přípravy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay"/></svg>
+      </button>
+    </div>
+  </main>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-stopwatch" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="5" width="4" height="14" rx="1.5"/><rect fill="currentColor" x="14" y="5" width="4" height="14" rx="1.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+  </svg>
+
+  <script src="app.js"></script>
+</body>
+</html>
