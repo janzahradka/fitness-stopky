@@ -39,6 +39,9 @@ Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
 * **Trénink = předem spočítaná řada úseků** (`buildSegments`): příprava →
   cvičení → pauza → cvičení … Zvuky se plánují nad celou řadou; odpočet
   před signálem se vejde jen do úseku před ním, ať se nepřekrývá.
+* Rozsahy min / výchozí / max (zadání 2026-11-30): příprava 5 / 10 / 30 s,
+  cvičení 5 / 30 / 120 s, pauza 5 / 15 / 60 s. Uložené oblíbené mimo rozsah
+  se při načtení zarovnají (`fitRanges`).
 * Pauza mezi sériemi má minimum 5 s a karta se ukáže až od 2 sérií.
 * Na odpočtu i po konci je rekapitulace nastavení; běžící fáze je
   zvýrazněná rámečkem.

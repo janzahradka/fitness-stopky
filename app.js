@@ -4,14 +4,15 @@
    Slider jede po indexu do seznamu hodnot, ne po sekundách: krátké časy
    jemně, dlouhé hrubě — jinak by se 30 s na slideru do 10 min nedalo trefit. */
 const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
-const PREP_VALUES = [...range(0, 30, 1), 35, 40, 45, 50, 55, 60];
-const WORK_VALUES = [...range(5, 60, 5), ...range(75, 180, 15), ...range(210, 600, 30)];
+// Rozsahy určil uživatel (2026-11-30): příprava 5–30 s, cvičení 5 s – 2 min,
+// pauza 5 s – 1 min. Pauza pod 5 s by se koncový tón série překryl s odpočtem další.
+const PREP_VALUES = range(5, 30, 1);
+const WORK_VALUES = range(5, 120, 5);
 const SETS_VALUES = range(1, 12, 1);
-// Pauza začíná na 5 s: kratší by se koncový tón série překryl s odpočtem další.
-const REST_VALUES = [...range(5, 60, 5), ...range(75, 180, 15), ...range(210, 300, 30)];
+const REST_VALUES = range(5, 60, 5);
 
-const DEFAULTS = { p: 10, w: 30, s: 1, r: 60 };
-const DEFAULT_FAVS = [{ p: 10, w: 30, s: 1, r: 60 }, { p: 10, w: 45, s: 3, r: 60 }, { p: 5, w: 60, s: 4, r: 90 }];
+const DEFAULTS = { p: 10, w: 30, s: 1, r: 15 };
+const DEFAULT_FAVS = [{ p: 10, w: 30, s: 1, r: 15 }, { p: 10, w: 45, s: 3, r: 15 }, { p: 5, w: 60, s: 4, r: 30 }];
 const COUNTDOWN = 5; // brnknutí posledních 5 sekund před startem i koncem
 
 const $ = (id) => document.getElementById(id);
@@ -79,9 +80,12 @@ document.querySelectorAll('.step').forEach((btn) => {
    Ťuknutí = použít. Podržení = chip zčervená s „Smazat?“ a teprve další
    ťuknutí smaže — aby se oblíbená nedala smazat omylem. */
 
-let favs = store.get('fs.favs', DEFAULT_FAVS).map(withDefaults);
-let armedDelete = null;
 const sameCfg = (a, b) => a.p === b.p && a.w === b.w && a.s === b.s && (a.s < 2 || a.r === b.r);
+// Oblíbené uložené se starými rozsahy se zarovnají do nových (a sloučí duplicity).
+const fitRanges = (f) => Object.fromEntries(Object.entries(sliders).map(([k, sl]) => [k, sl.values[nearestIndex(sl.values, f[k])]]));
+let favs = store.get('fs.favs', DEFAULT_FAVS).map((f) => fitRanges(withDefaults(f)))
+  .filter((f, i, all) => all.findIndex((x) => sameCfg(x, f)) === i);
+let armedDelete = null;
 
 function favLabel(f) {
   const sets = f.s > 1 ? `, ${f.s} série, pauza ${fmtSetup(f.r)}` : '';
