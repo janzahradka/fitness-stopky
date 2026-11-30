@@ -27,8 +27,17 @@ Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
   časovače prohlížeč brzdí, pípnutí by se opozdila. Pauza zruší naplánované
   oscilátory, pokračování je naplánuje znovu.
 * **Čas se počítá z `performance.now()` a konce fáze**, ne odčítáním ticků.
-* **Startovní tón** = jeden dlouhý vysoký (1568 Hz), **koncový** = sestupná
-  trojice — liší se na první poslech.
+* **Zvuky jsou brnknutí struny** (Karplus-Strong, předpočítaný buffer),
+  ne pípák — první verze s obdélníkovým tónem zněla jako hodinky z 80. let.
+  Odpočet 5× A4 (440 Hz); start = 2 rychlá brnknutí o oktávu výš;
+  konec = dlouhý tón 1 s o čistou kvartu výš (D5). Výšku tónu dorovnává
+  `playbackRate` (smyčka má celočíselnou délku).
+* **Trénink = předem spočítaná řada úseků** (`buildSegments`): příprava →
+  cvičení → pauza → cvičení … Zvuky se plánují nad celou řadou; odpočet
+  před signálem se vejde jen do úseku před ním, ať se nepřekrývá.
+* Pauza mezi sériemi má minimum 5 s a karta se ukáže až od 2 sérií.
+* Na odpočtu i po konci je rekapitulace nastavení; běžící fáze je
+  zvýrazněná rámečkem.
 * **iOS**: `navigator.audioSession.type = 'playback'`, jinak přepínač
   ztišení umlčí pípání. `AudioContext` vzniká až na ťuknutí na Start.
 * **Wake Lock** drží displej rozsvícený během odpočtu; po návratu

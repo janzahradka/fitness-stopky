@@ -6,9 +6,13 @@
 const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 const PREP_VALUES = [...range(0, 30, 1), 35, 40, 45, 50, 55, 60];
 const WORK_VALUES = [...range(5, 60, 5), ...range(75, 180, 15), ...range(210, 600, 30)];
+const SETS_VALUES = range(1, 12, 1);
+// Pauza začíná na 5 s: kratší by se koncový tón série překryl s odpočtem další.
+const REST_VALUES = [...range(5, 60, 5), ...range(75, 180, 15), ...range(210, 300, 30)];
 
-const DEFAULT_FAVS = [{ p: 10, w: 30 }, { p: 10, w: 45 }, { p: 5, w: 60 }];
-const COUNTDOWN_BEEPS = 5; // pípání posledních 5 sekund každé fáze
+const DEFAULTS = { p: 10, w: 30, s: 1, r: 60 };
+const DEFAULT_FAVS = [{ p: 10, w: 30, s: 1, r: 60 }, { p: 10, w: 45, s: 3, r: 60 }, { p: 5, w: 60, s: 4, r: 90 }];
+const COUNTDOWN = 5; // brnknutí posledních 5 sekund před startem i koncem
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -18,45 +22,54 @@ const store = {
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* soukromé okno */ } },
 };
 
-const fmtSetup = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-const fmtClock = (s) => (s < 60 ? String(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const fmtSetup = (s) => (s < 60 ? `${s} s` : mmss(s));
+const fmtClock = (s) => (s < 60 ? String(s) : mmss(s));
 const nearestIndex = (values, v) => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0);
+const withDefaults = (f) => ({ ...DEFAULTS, ...f }); // starší oblíbené nemají série a pauzu
 
 /* ---------- Nastavení ---------- */
 
 const sliders = {
-  prep: { el: $('prep'), out: $('prep-val'), values: PREP_VALUES },
-  work: { el: $('work'), out: $('work-val'), values: WORK_VALUES },
+  p: { el: $('prep'), out: $('prep-val'), values: PREP_VALUES, fmt: fmtSetup },
+  w: { el: $('work'), out: $('work-val'), values: WORK_VALUES, fmt: fmtSetup },
+  s: { el: $('sets'), out: $('sets-val'), values: SETS_VALUES, fmt: (n) => `${n}×` },
+  r: { el: $('rest'), out: $('rest-val'), values: REST_VALUES, fmt: fmtSetup },
 };
-const last = store.get('fs.last', { p: 10, w: 30 });
+const STEP_TARGET = { prep: 'p', work: 'w', sets: 's', rest: 'r' };
 
-for (const [key, s] of Object.entries(sliders)) {
-  s.el.max = s.values.length - 1;
-  s.el.value = nearestIndex(s.values, key === 'prep' ? last.p : last.w);
-  s.el.addEventListener('input', onSettingsChange);
+function settings() {
+  const o = {};
+  for (const [k, s] of Object.entries(sliders)) o[k] = s.values[+s.el.value];
+  return o;
 }
 
-function seconds(key) { return sliders[key].values[+sliders[key].el.value]; }
-
-function setSeconds(p, w) {
-  sliders.prep.el.value = nearestIndex(PREP_VALUES, p);
-  sliders.work.el.value = nearestIndex(WORK_VALUES, w);
+function applySettings(cfg) {
+  const c = withDefaults(cfg);
+  for (const [k, s] of Object.entries(sliders)) s.el.value = nearestIndex(s.values, c[k]);
   onSettingsChange();
 }
 
 function onSettingsChange() {
   for (const s of Object.values(sliders)) {
     const i = +s.el.value;
-    s.out.textContent = fmtSetup(s.values[i]);
+    s.out.textContent = s.fmt(s.values[i]);
     s.el.style.setProperty('--pct', `${(i / (s.values.length - 1)) * 100}%`);
   }
-  store.set('fs.last', { p: seconds('prep'), w: seconds('work') });
+  const cfg = settings();
+  $('rest-card').hidden = cfg.s < 2; // pauza dává smysl až od dvou sérií
+  store.set('fs.last', cfg);
   renderFavs();
+}
+
+for (const s of Object.values(sliders)) {
+  s.el.max = s.values.length - 1;
+  s.el.addEventListener('input', onSettingsChange);
 }
 
 document.querySelectorAll('.step').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const s = sliders[btn.dataset.target];
+    const s = sliders[STEP_TARGET[btn.dataset.target]];
     s.el.value = Math.min(s.values.length - 1, Math.max(0, +s.el.value + +btn.dataset.dir));
     onSettingsChange();
   });
@@ -66,13 +79,19 @@ document.querySelectorAll('.step').forEach((btn) => {
    Ťuknutí = použít. Podržení = chip zčervená s „Smazat?“ a teprve další
    ťuknutí smaže — aby se oblíbená nedala smazat omylem. */
 
-let favs = store.get('fs.favs', DEFAULT_FAVS);
+let favs = store.get('fs.favs', DEFAULT_FAVS).map(withDefaults);
 let armedDelete = null;
+const sameCfg = (a, b) => a.p === b.p && a.w === b.w && a.s === b.s && (a.s < 2 || a.r === b.r);
+
+function favLabel(f) {
+  const sets = f.s > 1 ? `, ${f.s} série, pauza ${fmtSetup(f.r)}` : '';
+  return `Příprava ${fmtSetup(f.p)}, cvičení ${fmtSetup(f.w)}${sets}`;
+}
 
 function renderFavs() {
   const list = $('fav-list');
   list.replaceChildren();
-  const p = seconds('prep'), w = seconds('work');
+  const cur = settings();
   favs.forEach((f, i) => {
     const li = document.createElement('li');
     const b = document.createElement('button');
@@ -81,10 +100,11 @@ function renderFavs() {
       b.classList.add('deleting');
       b.textContent = 'Smazat?';
     } else {
-      if (f.p === p && f.w === w) b.classList.add('is-active');
-      b.innerHTML = `<span class="p">${fmtSetup(f.p)}</span><span class="sep">+</span><span>${fmtSetup(f.w)}</span>`;
+      if (sameCfg(f, cur)) b.classList.add('is-active');
+      const sets = f.s > 1 ? `<span class="sep">·</span><span class="sets">${f.s}× / ${fmtSetup(f.r)}</span>` : '';
+      b.innerHTML = `<span class="p">${fmtSetup(f.p)}</span><span class="sep">+</span><span>${fmtSetup(f.w)}</span>${sets}`;
     }
-    b.setAttribute('aria-label', `Příprava ${fmtSetup(f.p)}, cvičení ${fmtSetup(f.w)}`);
+    b.setAttribute('aria-label', favLabel(f));
     attachPress(b, i);
     li.append(b);
     list.append(li);
@@ -119,27 +139,36 @@ function attachPress(btn, i) {
       return;
     }
     armedDelete = null;
-    setSeconds(favs[i].p, favs[i].w);
+    applySettings(favs[i]);
   });
 }
 
 $('fav-add').addEventListener('click', () => {
-  const f = { p: seconds('prep'), w: seconds('work') };
-  if (!favs.some((x) => x.p === f.p && x.w === f.w)) {
+  const f = settings();
+  if (!favs.some((x) => sameCfg(x, f))) {
     favs.push(f);
-    favs.sort((a, b) => a.w - b.w || a.p - b.p);
+    favs.sort((a, b) => a.w - b.w || a.s - b.s || a.p - b.p);
     store.set('fs.favs', favs);
   }
   renderFavs();
 });
 
 /* ---------- Zvuk ----------
-   Pípnutí se plánují dopředu na hodinách AudioContextu, ne z časovače
-   v JS: ten prohlížeč při zhasnutí / přepnutí zbrzdí, zvuk by se opozdil.
-   Start = jeden dlouhý vysoký tón (jako na startu F1),
-   konec = sestupná trojice tónů — na první poslech se liší. */
+   Brnknutí = syntéza struny (Karplus-Strong): krátký šum koluje ve smyčce
+   dlouhé jednu periodu a postupně se tlumí — zní jako drnknutí, ne pípák.
+     odpočet:  5× brnknutí A4 (440 Hz)
+     start:    2× rychle po sobě o oktávu výš (A5)
+     konec:    dlouhý tón 1 s o kvartu výš (D5)
+   Vše se plánuje dopředu na hodinách AudioContextu, ne z časovače v JS:
+   ten prohlížeč při zhasnutí / přepnutí brzdí a zvuk by se opozdil. */
+
+const NOTE_TICK = 440;
+const NOTE_GO = NOTE_TICK * 2;       // oktáva
+const NOTE_END = NOTE_TICK * 4 / 3;  // čistá kvarta
 
 let audio = null;
+let master = null;
+const pluckCache = new Map();
 let scheduled = [];
 
 function initAudio() {
@@ -149,56 +178,84 @@ function initAudio() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     audio = new Ctx();
+    // Kompresor zvedne tiché doznívání — v hlučném fitku z reproduktoru telefonu.
+    const comp = audio.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.ratio.value = 4;
+    master = audio.createGain();
+    master.gain.value = 1.4;
+    master.connect(comp).connect(audio.destination);
   }
   if (audio.state !== 'running') audio.resume();
 }
 
-function tone(at, freq, dur, type = 'square', vol = 0.22) {
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0, at);
-  gain.gain.linearRampToValueAtTime(vol, at + 0.01);
-  gain.gain.setValueAtTime(vol, at + dur - 0.04);
-  gain.gain.linearRampToValueAtTime(0, at + dur);
-  osc.connect(gain).connect(audio.destination);
-  osc.start(at);
-  osc.stop(at + dur + 0.02);
-  scheduled.push(osc);
+/* Smyčka má celočíselnou délku, takže výška ujede o pár centů —
+   dorovná se rychlostí přehrávání (playbackRate). */
+function pluckBuffer(freq) {
+  if (pluckCache.has(freq)) return pluckCache.get(freq);
+  const sr = audio.sampleRate;
+  const n = Math.round(sr / freq);
+  const len = Math.floor(sr * 1.6);
+  const buf = audio.createBuffer(1, len, sr);
+  const out = buf.getChannelData(0);
+  const ring = new Float32Array(n);
+  for (let i = 0; i < n; i++) ring[i] = Math.random() * 2 - 1;
+  // Vyhlazený počáteční šum = měkčí, „prstem“ drnknutá struna místo trsátka.
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) ring[i] = (ring[i] + ring[(i + 1) % n]) / 2;
+  const decay = 0.9965;
+  for (let i = 0; i < len; i++) {
+    const j = i % n;
+    out[i] = ring[j];
+    ring[j] = decay * 0.5 * (ring[j] + ring[(j + 1) % n]);
+  }
+  const res = { buf, rate: freq / (sr / n) };
+  pluckCache.set(freq, res);
+  return res;
+}
+
+function pluck(at, freq, vol = 0.9) {
+  const { buf, rate } = pluckBuffer(freq);
+  const src = audio.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = audio.createGain();
+  g.gain.value = vol;
+  src.connect(g).connect(master);
+  src.start(at);
+  scheduled.push(src);
+}
+
+/* Dlouhý tón: brnknutí jako náběh + měkký sinus s alikvótami, který drží
+   1 s a plynule dozní. */
+function longTone(at, freq, dur = 1) {
+  pluck(at, freq, 0.7);
+  const g = audio.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(0.32, at + 0.03);
+  g.gain.setValueAtTime(0.32, at + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+  g.connect(master);
+  [[1, 1], [2, 0.25], [3, 0.08]].forEach(([mult, amp]) => {
+    const osc = audio.createOscillator();
+    osc.frequency.value = freq * mult;
+    const a = audio.createGain();
+    a.gain.value = amp;
+    osc.connect(a).connect(g);
+    osc.start(at);
+    osc.stop(at + dur + 0.05);
+    scheduled.push(osc);
+  });
 }
 
 const SOUNDS = {
-  tick: (t) => tone(t, 880, 0.14),
-  go: (t) => tone(t, 1568, 0.75),
-  end: (t) => { tone(t, 1319, 0.22); tone(t + 0.26, 1047, 0.22); tone(t + 0.52, 784, 0.7); },
+  tick: (t) => pluck(t, NOTE_TICK),
+  go: (t) => { pluck(t, NOTE_GO); pluck(t + 0.13, NOTE_GO); },
+  end: (t) => longTone(t, NOTE_END),
 };
 
 function cancelSounds() {
-  scheduled.forEach((o) => { try { o.stop(); } catch { /* už dohrál */ } });
+  scheduled.forEach((n) => { try { n.stop(); } catch { /* už dohrál */ } });
   scheduled = [];
-}
-
-/* Naplánuje všechna zbývající pípnutí od teď do konce cvičení. */
-function scheduleSounds() {
-  cancelSounds();
-  if (!audio) return;
-  const base = audio.currentTime + 0.03;
-  const nowMs = performance.now();
-  const plan = (endMs, final, phaseSec) => {
-    const secLeft = (endMs - nowMs) / 1000;
-    for (let k = COUNTDOWN_BEEPS; k >= 1; k--) {
-      // k >= délka fáze by pípalo zároveň se startovním tónem
-      if (k < phaseSec && secLeft - k > 0.05) SOUNDS.tick(base + secLeft - k);
-    }
-    if (secLeft >= -0.05) final(base + Math.max(0, secLeft));
-  };
-  if (run.phase === 'prep') {
-    plan(run.prepEnd, SOUNDS.go, run.prep);
-    plan(run.prepEnd + run.work * 1000, SOUNDS.end, run.work);
-  } else if (run.phase === 'work') {
-    plan(run.phaseEnd, SOUNDS.end, run.work);
-  }
 }
 
 /* ---------- Udržet displej rozsvícený ---------- */
@@ -216,26 +273,64 @@ async function keepAwake(on) {
   } catch { /* odmítnuto (úspora baterie) — stopky běží dál */ }
 }
 
-/* ---------- Běh ---------- */
+/* ---------- Běh ----------
+   Celý trénink je předem spočítaná řada úseků:
+   příprava → cvičení 1 → pauza → cvičení 2 → … → cvičení N. */
 
 const RING = 2 * Math.PI * 90;
-const run = { phase: 'idle', prep: 0, work: 0, phaseEnd: 0, prepEnd: 0, paused: false, left: 0, shown: -1, raf: 0 };
+const run = { cfg: null, segs: [], i: 0, segEnd: 0, paused: false, left: 0, shown: -1, raf: 0, done: false };
+
+function buildSegments(c) {
+  const segs = [];
+  if (c.p > 0) segs.push({ type: 'prep', dur: c.p });
+  for (let n = 1; n <= c.s; n++) {
+    if (n > 1) segs.push({ type: 'rest', dur: c.r, set: n });
+    segs.push({ type: 'work', dur: c.w, set: n });
+  }
+  return segs;
+}
+
+/* Naplánuje všechny zvuky od teď do konce tréninku. */
+function scheduleSounds() {
+  cancelSounds();
+  if (!audio || run.done) return;
+  const nowMs = performance.now();
+  const base = audio.currentTime + 0.03;
+  const at = (ms) => base + (ms - nowMs) / 1000;
+  const future = (ms) => ms >= nowMs - 50;
+  // Odpočet k okamžiku `ms` — jen v úseku před ním (`room` s), ať nekoliduje
+  // s předchozím signálem.
+  const countdown = (ms, room) => {
+    for (let k = COUNTDOWN; k >= 1; k--) {
+      const t = ms - k * 1000;
+      if (k < room && t > nowMs + 50) SOUNDS.tick(at(t));
+    }
+  };
+  let start = run.segEnd - run.segs[run.i].dur * 1000;
+  for (let j = run.i; j < run.segs.length; j++) {
+    const seg = run.segs[j];
+    const end = start + seg.dur * 1000;
+    if (seg.type === 'work') {
+      const prevDur = j > 0 ? run.segs[j - 1].dur : 0;
+      countdown(start, prevDur);
+      if (future(start)) SOUNDS.go(at(Math.max(start, nowMs)));
+      countdown(end, seg.dur);
+      if (future(end)) SOUNDS.end(at(end));
+    }
+    start = end;
+  }
+}
 
 function startRun() {
   initAudio();
-  run.prep = seconds('prep');
-  run.work = seconds('work');
+  run.cfg = settings();
+  run.segs = buildSegments(run.cfg);
+  run.i = 0;
+  run.segEnd = performance.now() + run.segs[0].dur * 1000;
   run.paused = false;
+  run.done = false;
   run.shown = -1;
-  const now = performance.now();
-  if (run.prep > 0) {
-    run.phase = 'prep';
-    run.phaseEnd = run.prepEnd = now + run.prep * 1000;
-  } else {
-    run.phase = 'work';
-    run.phaseEnd = now + run.work * 1000;
-    if (audio) SOUNDS.go(audio.currentTime + 0.03);
-  }
+  $('run').classList.remove('paused');
   $('setup').hidden = true;
   $('run').hidden = false;
   scheduleSounds();
@@ -244,76 +339,99 @@ function startRun() {
   loop();
 }
 
-function phaseTotal() { return (run.phase === 'prep' ? run.prep : run.work) * 1000; }
-
 function loop() {
   cancelAnimationFrame(run.raf);
+  if (run.paused || run.done) return;
   const now = performance.now();
-  if (!run.paused && run.phase !== 'done') {
-    let left = run.phaseEnd - now;
-    if (left <= 0 && run.phase === 'prep') {
-      run.phase = 'work';
-      run.phaseEnd += run.work * 1000;
-      run.shown = -1;
-      navigator.vibrate?.(400);
-      left = run.phaseEnd - now;
-    }
-    if (left <= 0 && run.phase === 'work') {
-      finish();
-      return;
-    }
-    render(left);
-    run.raf = requestAnimationFrame(loop);
+  while (now >= run.segEnd) {
+    if (run.i + 1 >= run.segs.length) { finish(); return; }
+    run.i++;
+    run.segEnd += run.segs[run.i].dur * 1000;
+    run.shown = -1;
+    navigator.vibrate?.(run.segs[run.i].type === 'work' ? 400 : [200, 100, 200]);
   }
+  render(run.segEnd - now);
+  run.raf = requestAnimationFrame(loop);
 }
+
+const PHASE_TITLE = { prep: 'Připravte se', work: 'Cvičte!', rest: 'Pauza' };
 
 function render(leftMs) {
   const el = $('run');
-  el.dataset.phase = run.phase;
+  const seg = run.segs[run.i];
+  el.dataset.phase = seg.type;
   const sec = Math.ceil(leftMs / 1000);
-  const frac = Math.max(0, Math.min(1, leftMs / phaseTotal()));
+  const frac = Math.max(0, Math.min(1, leftMs / (seg.dur * 1000)));
   $('ring-bar').style.strokeDashoffset = String(RING * (1 - frac));
-  if (sec !== run.shown) {
-    run.shown = sec;
-    $('time').textContent = fmtClock(sec);
-    $('phase').textContent = run.phase === 'prep' ? 'Připravte se' : 'Cvičte!';
-    $('next').textContent = run.phase === 'prep' ? `pak cvičení ${fmtSetup(run.work)}` : '';
-    if (sec <= COUNTDOWN_BEEPS) {
-      el.classList.remove('tick');
-      void el.offsetWidth; // restart animace
-      el.classList.add('tick');
-      if (!run.paused) navigator.vibrate?.(60);
-    }
+  if (sec === run.shown) return;
+  const first = run.shown === -1;
+  run.shown = sec;
+  $('time').textContent = fmtClock(sec);
+  if (first) {
+    const c = run.cfg;
+    $('phase').textContent = PHASE_TITLE[seg.type];
+    $('next').textContent = seg.type === 'prep' ? `pak cvičení ${fmtSetup(c.w)}`
+      : seg.type === 'rest' ? `další série ${seg.set}/${c.s}`
+      : c.s > 1 ? `série ${seg.set}/${c.s}` : '';
+    renderRecap(seg);
+  }
+  if (sec <= COUNTDOWN) {
+    el.classList.remove('tick');
+    void el.offsetWidth; // restart animace
+    el.classList.add('tick');
+    navigator.vibrate?.(60);
   }
 }
 
+/* Rekapitulace nastavení pod odpočtem; běžící fáze je zvýrazněná. */
+function renderRecap(seg) {
+  const c = run.cfg;
+  const items = [];
+  if (c.p > 0) items.push(['prep', 'Příprava', fmtSetup(c.p)]);
+  items.push(['work', 'Cvičení', fmtSetup(c.w)]);
+  if (c.s > 1) {
+    const n = seg ? (seg.type === 'prep' ? 1 : seg.set) : c.s;
+    items.push(['sets', 'Série', `${n}/${c.s}`]);
+    items.push(['rest', 'Pauza', fmtSetup(c.r)]);
+  }
+  if (!seg) items.push(['total', 'Celkem', mmss(c.p + c.s * c.w + (c.s - 1) * c.r)]);
+  const list = $('recap');
+  list.replaceChildren(...items.map(([type, label, value]) => {
+    const li = document.createElement('li');
+    if (seg && seg.type === type) li.className = 'now';
+    li.innerHTML = `${label} <b>${value}</b>`;
+    return li;
+  }));
+}
+
 function finish() {
-  run.phase = 'done';
+  run.done = true;
   const el = $('run');
   el.dataset.phase = 'done';
   el.classList.remove('tick');
   $('ring-bar').style.strokeDashoffset = '0';
   $('phase').textContent = 'Hotovo';
   $('time').textContent = '✓';
-  $('next').textContent = `odcvičeno ${fmtSetup(run.work)}`;
+  const c = run.cfg;
+  $('next').textContent = c.s > 1 ? `odcvičeno ${c.s} × ${fmtSetup(c.w)}` : `odcvičeno ${fmtSetup(c.w)}`;
+  renderRecap(null);
   navigator.vibrate?.([300, 120, 300]);
   setPauseIcon();
   keepAwake(false);
 }
 
 function togglePause() {
-  if (run.phase === 'done') { startRun(); return; }
+  if (run.done) { startRun(); return; }
   const now = performance.now();
   if (run.paused) {
     initAudio();
-    run.phaseEnd = now + run.left;
-    if (run.phase === 'prep') run.prepEnd = run.phaseEnd;
+    run.segEnd = now + run.left;
     run.paused = false;
     scheduleSounds();
     keepAwake(true);
     loop();
   } else {
-    run.left = run.phaseEnd - now;
+    run.left = run.segEnd - now;
     run.paused = true;
     cancelSounds();
     cancelAnimationFrame(run.raf);
@@ -324,17 +442,17 @@ function togglePause() {
 
 function setPauseIcon() {
   const btn = $('pause');
-  const icon = run.phase === 'done' ? 'i-replay' : run.paused ? 'i-play' : 'i-pause';
+  const icon = run.done ? 'i-replay' : run.paused ? 'i-play' : 'i-pause';
   btn.querySelector('use').setAttribute('href', `#${icon}`);
-  btn.setAttribute('aria-label', run.phase === 'done' ? 'Znovu' : run.paused ? 'Pokračovat' : 'Pauza');
-  $('again').hidden = run.phase === 'done';
+  btn.setAttribute('aria-label', run.done ? 'Znovu' : run.paused ? 'Pokračovat' : 'Pauza');
+  $('again').hidden = run.done;
 }
 
 function stopRun() {
   cancelAnimationFrame(run.raf);
   cancelSounds();
   keepAwake(false);
-  run.phase = 'idle';
+  run.done = true;
   run.paused = false;
   $('run').classList.remove('paused', 'tick');
   $('run').hidden = true;
@@ -344,19 +462,19 @@ function stopRun() {
 $('start').addEventListener('click', startRun);
 $('pause').addEventListener('click', togglePause);
 $('reset').addEventListener('click', stopRun);
-$('again').addEventListener('click', () => { $('run').classList.remove('paused'); startRun(); });
+$('again').addEventListener('click', startRun);
 
-// Po návratu do popředí: znovu zámek displeje a dorovnat zvuk s časem.
+// Po návratu do popředí: znovu zámek displeje, dorovnat fázi a zvuk s časem.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (run.phase === 'prep' || run.phase === 'work') && !run.paused) {
+  if (document.visibilityState === 'visible' && !$('run').hidden && !run.done && !run.paused) {
     keepAwake(true);
     initAudio();
-    loop(); // nejdřív dorovnat fázi (mohla se přepnout na pozadí), pak plánovat zvuk
-    if (run.phase !== 'done') scheduleSounds();
+    loop();
+    scheduleSounds();
   }
 });
 
-onSettingsChange();
+applySettings(store.get('fs.last', DEFAULTS));
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js');

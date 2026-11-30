@@ -61,13 +61,14 @@ svg { display: block; }
 
 .screen {
   min-height: 100dvh;
+  /* gap se drží malý: s pauzou jsou na nastavení čtyři karty */
   max-width: 30rem;
   margin: 0 auto;
   padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
            max(1.25rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: .75rem;
 }
 .screen[hidden] { display: none; }
 
@@ -80,14 +81,19 @@ svg { display: block; }
 .card {
   background: var(--card);
   border-radius: var(--radius);
-  padding: 1.1rem 1.25rem 1.35rem;
+  padding: .9rem 1.25rem 1rem;
   box-shadow: var(--shadow);
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .9rem; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.card-compact { padding-block: .75rem; }
+.card-compact .card-head { margin-bottom: 0; }
+.lbl-icon { width: 1.1rem; height: 1.1rem; color: var(--work); }
 .card-label { display: flex; align-items: center; gap: .55rem; font-weight: 700; font-size: 1.05rem; color: var(--muted); }
 .dot { width: .8rem; height: .8rem; border-radius: 50%; }
 .dot-prep { background: var(--prep); }
 .dot-work { background: var(--work); }
+.dot-rest { background: var(--prep); }
+#rest { --c: var(--prep); }
 
 .stepper { display: flex; align-items: center; gap: .35rem; }
 .step {
@@ -145,6 +151,7 @@ input[type=range]::-moz-range-thumb {
 .chip-add { color: var(--work); background: var(--work-soft); box-shadow: none; }
 .chip.is-active { background: var(--work); color: var(--on-accent); }
 .chip .sep { opacity: .55; font-weight: 600; }
+.chip .sets { font-weight: 600; opacity: .8; }
 .chip .p { color: var(--prep); }
 .chip.is-active .p { color: inherit; }
 .chip.deleting { animation: shake .3s; background: #e5484d; color: #fff; }
@@ -152,8 +159,14 @@ input[type=range]::-moz-range-thumb {
 .hint { margin: .6rem 0 0; font-size: .85rem; color: var(--muted); }
 
 /* Start */
+/* Start drží u spodní hrany i když se nastavení se sériemi nevejde na displej. */
+.start-bar {
+  position: sticky; bottom: 0; margin-top: auto;
+  padding: .75rem 0 max(.25rem, env(safe-area-inset-bottom));
+  margin-bottom: calc(-1 * max(1.25rem, env(safe-area-inset-bottom)));
+  background: linear-gradient(to bottom, transparent, var(--bg) 35%);
+}
 .btn-start {
-  margin-top: auto;
   display: flex; align-items: center; justify-content: center; gap: .6rem;
   width: 100%; min-height: 5rem; border-radius: 999px;
   background: linear-gradient(135deg, var(--work), var(--work-2));
@@ -166,9 +179,9 @@ input[type=range]::-moz-range-thumb {
 
 /* ---------- Odpočet ---------- */
 
-#run { justify-content: center; align-items: center; gap: 2.5rem; }
+#run { justify-content: center; align-items: center; gap: 1.75rem; }
 
-.ring-wrap { position: relative; width: min(88vw, 62dvh, 26rem); aspect-ratio: 1; }
+.ring-wrap { position: relative; width: min(84vw, 52dvh, 26rem); aspect-ratio: 1; }
 .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring-track { fill: none; stroke: var(--track); stroke-width: 14; }
 .ring-bar {
@@ -185,12 +198,13 @@ input[type=range]::-moz-range-thumb {
   padding: .3rem .9rem; border-radius: 999px; background: var(--soft, var(--work-soft));
 }
 .time {
-  font-size: clamp(4rem, 24vw, 7.5rem); font-weight: 800; line-height: 1.05;
+  font-size: clamp(4rem, 22vw, 7rem); font-weight: 800; line-height: 1.05;
   font-variant-numeric: tabular-nums; letter-spacing: -.04em; margin: .35rem 0 .2rem;
 }
 .next { font-size: 1rem; color: var(--muted); font-weight: 600; min-height: 1.3em; }
 
 #run[data-phase=prep] { --c: var(--prep); --soft: var(--prep-soft); }
+#run[data-phase=rest] { --c: var(--prep); --soft: var(--prep-soft); }
 #run[data-phase=work] { --c: var(--work); --soft: var(--work-soft); }
 #run[data-phase=done] { --c: var(--done); --soft: color-mix(in srgb, var(--done) 18%, transparent); }
 #run.paused .time { opacity: .45; animation: blink 1.4s ease-in-out infinite; }
@@ -198,6 +212,15 @@ input[type=range]::-moz-range-thumb {
 #run.tick .time { animation: pop .25s ease-out; }
 @keyframes pop { 0% { transform: scale(1.08); } 100% { transform: scale(1); } }
 
+/* Rekapitulace nastavení; právě běžící fáze je zvýrazněná. */
+.recap { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; }
+.recap li {
+  padding: .35rem .8rem; border-radius: 999px; background: var(--card);
+  font-size: .9rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;
+  border: 2px solid transparent;
+}
+.recap b { color: var(--fg); font-weight: 800; }
+.recap li.now { border-color: var(--c, var(--work)); color: var(--fg); }
 .run-controls { display: flex; align-items: center; gap: 1.5rem; }
 .btn-round {
   display: grid; place-items: center; border-radius: 50%;
@@ -209,7 +232,8 @@ input[type=range]::-moz-range-thumb {
   background: var(--c, var(--work)); color: var(--on-accent);
   box-shadow: 0 12px 28px color-mix(in srgb, var(--c, var(--work)) 45%, transparent);
 }
-#run[data-phase=prep] .btn-primary { color: #2a1d00; }
+#run[data-phase=prep] .btn-primary,
+#run[data-phase=rest] .btn-primary { color: #2a1d00; }
 .btn-primary svg { width: 2.6rem; height: 2.6rem; }
 .btn-secondary { width: 4rem; height: 4rem; background: var(--card); box-shadow: var(--shadow); }
 .btn-secondary svg { width: 1.6rem; height: 1.6rem; }

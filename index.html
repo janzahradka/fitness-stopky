@@ -48,6 +48,30 @@
       <input id="work" type="range" min="0" max="0" step="1" aria-labelledby="lbl-work">
     </section>
 
+    <section class="card card-compact" aria-labelledby="lbl-sets">
+      <div class="card-head">
+        <span id="lbl-sets" class="card-label"><svg class="lbl-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-repeat"/></svg>Série</span>
+        <div class="stepper">
+          <button class="step" data-target="sets" data-dir="-1" aria-label="Méně sérií">−</button>
+          <output id="sets-val" class="value">1×</output>
+          <button class="step" data-target="sets" data-dir="1" aria-label="Více sérií">+</button>
+        </div>
+      </div>
+      <input id="sets" type="range" min="0" max="0" step="1" hidden>
+    </section>
+
+    <section id="rest-card" class="card" aria-labelledby="lbl-rest" hidden>
+      <div class="card-head">
+        <span id="lbl-rest" class="card-label"><span class="dot dot-rest"></span>Pauza</span>
+        <div class="stepper">
+          <button class="step" data-target="rest" data-dir="-1" aria-label="Kratší pauza">−</button>
+          <output id="rest-val" class="value">1:00</output>
+          <button class="step" data-target="rest" data-dir="1" aria-label="Delší pauza">+</button>
+        </div>
+      </div>
+      <input id="rest" type="range" min="0" max="0" step="1" aria-labelledby="lbl-rest">
+    </section>
+
     <section class="favs" aria-labelledby="lbl-favs">
       <div class="favs-head">
         <h2 id="lbl-favs">Oblíbené</h2>
@@ -59,10 +83,12 @@
       <p id="fav-hint" class="hint" hidden>Podržením oblíbenou položku smažete.</p>
     </section>
 
-    <button id="start" class="btn-start">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg>
-      Start
-    </button>
+    <div class="start-bar">
+      <button id="start" class="btn-start">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg>
+        Start
+      </button>
+    </div>
   </main>
 
   <!-- Odpočet -->
@@ -78,6 +104,8 @@
         <div id="next" class="next">pak cvičení 0:30</div>
       </div>
     </div>
+
+    <ul id="recap" class="recap" aria-label="Nastavení"></ul>
 
     <div class="run-controls">
       <button id="reset" class="btn-round btn-secondary" aria-label="Zrušit a zpět na nastavení">
@@ -98,7 +126,8 @@
     <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="5" width="4" height="14" rx="1.5"/><rect fill="currentColor" x="14" y="5" width="4" height="14" rx="1.5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-replay" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></symbol>
-    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+    <symbol id="i-star"viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
   </svg>
 
   <script src="app.js"></script>
