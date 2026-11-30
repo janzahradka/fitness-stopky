@@ -156,13 +156,19 @@ $('fav-add').addEventListener('click', () => {
 /* ---------- Zvuk ----------
    Brnknutí = syntéza struny (Karplus-Strong): krátký šum koluje ve smyčce
    dlouhé jednu periodu a postupně se tlumí — zní jako drnknutí, ne pípák.
-     odpočet:  5× brnknutí A4 (440 Hz)
-     start:    2× rychle po sobě o oktávu výš (A5)
-     konec:    dlouhý tón 1 s o kvartu výš (D5)
+   Odpočty před startem a před koncem se musí poznat bez pohledu na mobil,
+   proto se liší dvěma nezávislými znaky:
+     před startem: STOUPÁ (pentatonika A4 → F♯5), struna zní volně
+                   → start: 2× rychle o oktávu výš (A5)
+     před koncem:  STEJNÝ tón A4, struna dušená (krátké „tuk“)
+                   → konec: dlouhý tón 1 s o kvartu výš (D5)
+   Dušení je poznat hned z prvního úderu, stoupání od druhého.
    Vše se plánuje dopředu na hodinách AudioContextu, ne z časovače v JS:
    ten prohlížeč při zhasnutí / přepnutí brzdí a zvuk by se opozdil. */
 
 const NOTE_TICK = 440;
+// Stoupající durová pentatonika od A4: A, H, C♯, E, F♯ (index = 5 − zbývající s).
+const RISE = [0, 2, 4, 7, 9].map((semi) => NOTE_TICK * 2 ** (semi / 12));
 const NOTE_GO = NOTE_TICK * 2;       // oktáva
 const NOTE_END = NOTE_TICK * 4 / 3;  // čistá kvarta
 
@@ -191,30 +197,32 @@ function initAudio() {
 
 /* Smyčka má celočíselnou délku, takže výška ujede o pár centů —
    dorovná se rychlostí přehrávání (playbackRate). */
-function pluckBuffer(freq) {
-  if (pluckCache.has(freq)) return pluckCache.get(freq);
+function pluckBuffer(freq, muted) {
+  const key = `${freq}|${muted}`;
+  if (pluckCache.has(key)) return pluckCache.get(key);
   const sr = audio.sampleRate;
   const n = Math.round(sr / freq);
-  const len = Math.floor(sr * 1.6);
+  const len = Math.floor(sr * (muted ? 0.4 : 1.6));
   const buf = audio.createBuffer(1, len, sr);
   const out = buf.getChannelData(0);
   const ring = new Float32Array(n);
   for (let i = 0; i < n; i++) ring[i] = Math.random() * 2 - 1;
   // Vyhlazený počáteční šum = měkčí, „prstem“ drnknutá struna místo trsátka.
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) ring[i] = (ring[i] + ring[(i + 1) % n]) / 2;
-  const decay = 0.9965;
+  // Dušená struna = rychlejší útlum (jako dlaň položená na strunách).
+  const decay = muted ? 0.982 : 0.9965;
   for (let i = 0; i < len; i++) {
     const j = i % n;
     out[i] = ring[j];
     ring[j] = decay * 0.5 * (ring[j] + ring[(j + 1) % n]);
   }
   const res = { buf, rate: freq / (sr / n) };
-  pluckCache.set(freq, res);
+  pluckCache.set(key, res);
   return res;
 }
 
-function pluck(at, freq, vol = 0.9) {
-  const { buf, rate } = pluckBuffer(freq);
+function pluck(at, freq, vol = 0.9, muted = false) {
+  const { buf, rate } = pluckBuffer(freq, muted);
   const src = audio.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;
@@ -248,7 +256,8 @@ function longTone(at, freq, dur = 1) {
 }
 
 const SOUNDS = {
-  tick: (t) => pluck(t, NOTE_TICK),
+  rise: (t, k) => pluck(t, RISE[COUNTDOWN - k]),
+  tock: (t) => pluck(t, NOTE_TICK, 1.2, true),
   go: (t) => { pluck(t, NOTE_GO); pluck(t + 0.13, NOTE_GO); },
   end: (t) => longTone(t, NOTE_END),
 };
@@ -300,10 +309,10 @@ function scheduleSounds() {
   const future = (ms) => ms >= nowMs - 50;
   // Odpočet k okamžiku `ms` — jen v úseku před ním (`room` s), ať nekoliduje
   // s předchozím signálem.
-  const countdown = (ms, room) => {
+  const countdown = (ms, room, sound) => {
     for (let k = COUNTDOWN; k >= 1; k--) {
       const t = ms - k * 1000;
-      if (k < room && t > nowMs + 50) SOUNDS.tick(at(t));
+      if (k < room && t > nowMs + 50) sound(at(t), k);
     }
   };
   let start = run.segEnd - run.segs[run.i].dur * 1000;
@@ -312,9 +321,9 @@ function scheduleSounds() {
     const end = start + seg.dur * 1000;
     if (seg.type === 'work') {
       const prevDur = j > 0 ? run.segs[j - 1].dur : 0;
-      countdown(start, prevDur);
+      countdown(start, prevDur, SOUNDS.rise);
       if (future(start)) SOUNDS.go(at(Math.max(start, nowMs)));
-      countdown(end, seg.dur);
+      countdown(end, seg.dur, SOUNDS.tock);
       if (future(end)) SOUNDS.end(at(end));
     }
     start = end;

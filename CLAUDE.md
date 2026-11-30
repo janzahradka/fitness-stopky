@@ -29,8 +29,10 @@ Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
 * **Čas se počítá z `performance.now()` a konce fáze**, ne odčítáním ticků.
 * **Zvuky jsou brnknutí struny** (Karplus-Strong, předpočítaný buffer),
   ne pípák — první verze s obdélníkovým tónem zněla jako hodinky z 80. let.
-  Odpočet 5× A4 (440 Hz); start = 2 rychlá brnknutí o oktávu výš;
-  konec = dlouhý tón 1 s o čistou kvartu výš (D5). Výšku tónu dorovnává
+  Před startem odpočet **stoupá** (pentatonika A4→F♯5, volná struna),
+  start = 2 rychlá brnknutí A5. Před koncem **stejný tón A4, dušená
+  struna**, konec = dlouhý tón 1 s o kvartu výš (D5). Dva nezávislé znaky
+  (výška + barva), aby se odpočty daly rozlišit bez pohledu na mobil. Výšku tónu dorovnává
   `playbackRate` (smyčka má celočíselnou délku).
 * **Trénink = předem spočítaná řada úseků** (`buildSegments`): příprava →
   cvičení → pauza → cvičení … Zvuky se plánují nad celou řadou; odpočet
