@@ -14,6 +14,10 @@ Postupy napříč projekty: `C:\Projects\playbook`.
 | `sw.js` | service worker — offline, stale-while-revalidate |
 | `manifest.webmanifest`, `icons/` | instalace na plochu |
 
+**Nasazení:** GitHub Pages z větve `main` (repo veřejné — Pages na
+soukromém repu bezplatný účet nepovoluje), https://janzahradka.github.io/fitness-stopky/.
+Push do `main` = nasazeno do ~1 min.
+
 Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
 (`.claude/launch.json`, náhled „stopky").
 
