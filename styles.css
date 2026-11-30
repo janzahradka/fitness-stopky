@@ -238,6 +238,14 @@ input[type=range]::-moz-range-thumb {
 .btn-secondary { width: 4rem; height: 4rem; background: var(--card); box-shadow: var(--shadow); }
 .btn-secondary svg { width: 1.6rem; height: 1.6rem; }
 
+.toast {
+  position: fixed; left: 50%; top: max(1rem, env(safe-area-inset-top)); transform: translateX(-50%);
+  max-width: calc(100% - 2rem); padding: .7rem 1.2rem; border-radius: 999px;
+  background: var(--fg); color: var(--bg); font-weight: 700; font-size: .95rem; text-align: center;
+  box-shadow: var(--shadow); animation: toast-in .3s ease-out; z-index: 10;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -.75rem); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

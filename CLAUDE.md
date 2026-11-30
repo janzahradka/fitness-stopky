@@ -11,12 +11,14 @@ Postupy napříč projekty: `C:\Projects\playbook`.
 | `index.html` | obě obrazovky (nastavení, odpočet) + SVG ikony |
 | `styles.css` | tokeny barev na `:root`, světlý/tmavý režim podle systému |
 | `app.js` | slidery, oblíbené (localStorage), časovač, zvuk, wake lock |
-| `sw.js` | service worker — offline, stale-while-revalidate |
+| `sw.js` | service worker — offline, verze z nasazení |
+| `.github/workflows/pages.yml` | nasazení na Pages, dosadí verzi do `sw.js` |
 | `manifest.webmanifest`, `icons/` | instalace na plochu |
 
-**Nasazení:** GitHub Pages z větve `main` (repo veřejné — Pages na
-soukromém repu bezplatný účet nepovoluje), https://janzahradka.github.io/fitness-stopky/.
-Push do `main` = nasazeno do ~1 min.
+**Nasazení:** GitHub Pages přes Actions (`pages.yml`) při pushi do `main`
+(repo veřejné — Pages na soukromém repu bezplatný účet nepovoluje),
+https://janzahradka.github.io/fitness-stopky/. Nasazeno do ~1 min.
+Workflow dosadí do `sw.js` verzi = zkrácený SHA commitu.
 
 Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
 (`.claude/launch.json`, náhled „stopky").
@@ -52,9 +54,15 @@ Bez build kroku, bez závislostí. Lokálně: `python -m http.server 8765`
 
 ## Pasti
 
-* Service worker drží soubory v cache — změna se na telefonu projeví až
-  při **druhém** spuštění. Při přidání souboru doplnit `FILES` a zvednout
-  `VERSION` v `sw.js`.
+* **Aktualizace:** každé nasazení změní `sw.js` (verze), appka to zjistí
+  při startu, návratu do popředí a každých 30 min (`reg.update()`). Nový
+  worker stáhne soubory do nové cache a stránka se sama znovu načte —
+  **nikdy během odpočtu**, až na nastavení nebo v pozadí. Pak krátká
+  hláška „Aplikace je aktualizovaná“. Předvolby jsou v localStorage
+  a znovunačtení je nemění (ověřeno simulací vydání).
+* Nový soubor appky = doplnit do `FILES` v `sw.js` i do `cp` v `pages.yml`
+  (workflow selže, když soubor ze `FILES` chybí).
+* Lokálně (`VERSION` = `__VERSION__`) jde worker na síť, cache jen offline.
 * Atribut `hidden` přebíjí `display` z tříd — proto globální
   `[hidden] { display: none !important }`.
 

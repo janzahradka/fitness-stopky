@@ -466,6 +466,7 @@ function stopRun() {
   $('run').classList.remove('paused', 'tick');
   $('run').hidden = true;
   $('setup').hidden = false;
+  reloadIfIdle(); // aktualizace odložená kvůli běžícímu odpočtu
 }
 
 $('start').addEventListener('click', startRun);
@@ -485,6 +486,52 @@ document.addEventListener('visibilitychange', () => {
 
 applySettings(store.get('fs.last', DEFAULTS));
 
+/* ---------- Aktualizace ----------
+   Appka se ptá na novou verzi při startu, při návratu do popředí
+   a každých 30 min. Když nový worker převezme stránku (`controllerchange`),
+   načte se znovu — ale nikdy uprostřed odpočtu: počká, až je appka
+   na nastavení nebo v pozadí. Předvolby jsou v localStorage, takže
+   znovunačtení je nezmění (nastavení i oblíbené se jen znovu přečtou). */
+
+const UPDATE_EVERY_MS = 30 * 60 * 1000;
+let updateReady = false;
+
+const timerRunning = () => !$('run').hidden && !run.done;
+
+function reloadIfIdle() {
+  if (!updateReady || timerRunning()) return;
+  updateReady = false;
+  try { sessionStorage.setItem('fs.updated', '1'); } catch { /* bez hlášky */ }
+  location.reload();
+}
+
+function showToast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  setTimeout(() => { t.hidden = true; }, 3500);
+}
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js');
+  // První instalace workeru taky vyvolá controllerchange — to není nová verze.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    updateReady = true;
+    reloadIfIdle();
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const check = () => reg.update().catch(() => { /* offline — zkusí se příště */ });
+    setInterval(check, UPDATE_EVERY_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+      else reloadIfIdle(); // v pozadí si znovunačtení nikdo nevšimne
+    });
+  });
+  try {
+    if (sessionStorage.getItem('fs.updated')) {
+      sessionStorage.removeItem('fs.updated');
+      showToast('Aplikace je aktualizovaná na novou verzi');
+    }
+  } catch { /* soukromé okno */ }
 }
